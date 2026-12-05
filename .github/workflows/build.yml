@@ -1,10 +1,10 @@
 # GitHub가 Windows 설치 파일(.exe)을 자동으로 만듦
-# - 'v1.0.1' 같은 태그를 올리면: 설치 파일을 만들어 Releases에 공개 (앱 자동 업데이트에 사용)
+# - Releases에서 새 버전(예: v1.0.1)을 발행하면: 설치 파일을 만들어 그 Release에 첨부 → 직원 PC 앱이 자동 업데이트
 # - Actions 화면에서 'Run workflow'를 누르면: 시험용 설치 파일만 만들어 Artifacts에 보관
 name: build-windows
 on:
-  push:
-    tags: ['v*']
+  release:
+    types: [published]
   workflow_dispatch:
 permissions:
   contents: write
@@ -17,14 +17,16 @@ jobs:
         with:
           node-version: 20
       - run: npm install
-      - name: 설치 파일 만들기 (Releases에 공개)
-        if: startsWith(github.ref, 'refs/tags/v')
-        run: npx electron-builder --win nsis --publish always
+      - name: 설치 파일 만들기
+        run: npx electron-builder --win nsis --publish never
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-      - name: 시험용 설치 파일 만들기
-        if: ${{ !startsWith(github.ref, 'refs/tags/v') }}
-        run: npx electron-builder --win nsis --publish never
+      - name: Release에 첨부 (자동 업데이트용)
+        if: github.event_name == 'release'
+        shell: bash
+        run: gh release upload "${{ github.event.release.tag_name }}" dist/*.exe dist/*.blockmap dist/latest.yml --clobber
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       - uses: actions/upload-artifact@v4
         with:
           name: Frontier-Notice-Setup
