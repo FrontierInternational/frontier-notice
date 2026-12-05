@@ -16,5 +16,8 @@ html,body{margin:0;height:100%;background:transparent;font-family:"Malgun Gothic
 const w=document.getElementById('w'),n=document.getElementById('n');let t=null;
 document.getElementById('b').onclick=()=>window.frontierApp.openMain();
 window.frontierApp.onCount(c=>{n.textContent=c>99?'99+':c;w.classList.toggle('on',c>0);clearInterval(t);w.classList.remove('blink');if(c>0)t=setInterval(()=>w.classList.toggle('blink'),700);});
+/* 새 알림 소리: Windows 알림 소리가 꺼져 있어도 앱이 직접 '딩동' 소리를 냄 */
+let ac=null;function ding(){try{ac=ac||new AudioContext();const t0=ac.currentTime;[[880,0],[1318.5,0.18],[880,0.5],[1318.5,0.68]].forEach(([f,d])=>{const o=ac.createOscillator(),g=ac.createGain();o.type='sine';o.frequency.value=f;g.gain.setValueAtTime(0.0001,t0+d);g.gain.exponentialRampToValueAtTime(0.6,t0+d+0.02);g.gain.exponentialRampToValueAtTime(0.0001,t0+d+0.45);o.connect(g).connect(ac.destination);o.start(t0+d);o.stop(t0+d+0.5);});}catch(_){}}
+if(window.frontierApp.onDing)window.frontierApp.onDing(ding);
 window.frontierApp.ready();
 </script></body></html>

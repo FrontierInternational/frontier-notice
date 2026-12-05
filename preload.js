@@ -4,5 +4,6 @@ contextBridge.exposeInMainWorld('frontierApp', {
   isApp: true,
   openMain: () => ipcRenderer.send('fa:open-main'),
   onCount: (fn) => ipcRenderer.on('fa:count', (_e, n) => fn(n)),
+  onDing: (fn) => ipcRenderer.on('fa:ding', () => fn()),
   ready: () => ipcRenderer.send('fa:mini-ready')
 });

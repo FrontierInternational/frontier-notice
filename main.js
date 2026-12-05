@@ -1,4 +1,4 @@
-/* Frontier 업무 알림 (Windows 데스크톱 앱) v1.0.1
+/* Frontier 업무 알림 (Windows 데스크톱 앱) v1.0.2
  * - 작은 "🔔 알림" 버튼(미니 창)이 모든 프로그램 위에 항상 떠 있음 (끌어서 위치 이동)
  * - 미니 창을 누르면 알림 목록 창이 열림 (sb-staff-notice.html)
  * - 새 알림이 오면: Windows 알림 + 소리, 미니 창·트레이 아이콘 깜빡임, 작업 표시줄 빨간 표시
@@ -98,9 +98,10 @@ function setCount(n) {
     blinkTimer = setInterval(() => { on = !on; if (tray) tray.setImage(trayImg(on)); }, 700);
   }
   if (n > before) {
+    if (mini) mini.webContents.send('fa:ding');
     if (win && !win.isFocused()) win.flashFrame(true);
     if (Notification.isSupported()) {
-      const t = new Notification({ title: 'Frontier 업무 알림', body: '새 업무 알림이 있습니다. (안 읽음 ' + n + '건)', icon: ICON, silent: false });
+      const t = new Notification({ title: 'Frontier 업무 알림', body: '새 업무 알림이 있습니다. (안 읽음 ' + n + '건)', icon: ICON, silent: true }); // 소리는 앱이 직접 냄(중복 방지)
       t.on('click', showWindow); t.show();
     }
   }
@@ -121,6 +122,7 @@ function buildTray() {
       { type: 'separator' },
       { label: '새로고침', click: () => { if (win) { win.loadURL(START_URL); showWindow(); } } },
       { label: '작은 알림 버튼 위치 초기화', click: () => { const wa = screen.getPrimaryDisplay().workArea; if (mini) { mini.setPosition(wa.x + wa.width - 170, wa.y + 80); mini.showInactive(); } saveState({ miniX: null, miniY: null, mini: true }); refresh(); } },
+      { label: '알림 소리 시험', click: () => { if (mini) mini.webContents.send('fa:ding'); } },
       { label: '직원관리 화면 열기 (브라우저)', click: () => shell.openExternal(SITE + '/sb-internal-staff-dashboard.html') },
       { label: '업데이트 확인', click: () => checkUpdates(true) },
       { type: 'separator' },
