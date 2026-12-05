@@ -1,4 +1,4 @@
-/* Frontier 업무 알림 (Windows 데스크톱 앱) v1.0.6
+/* Frontier 업무 알림 (Windows 데스크톱 앱) v1.0.7
  * - 작은 "🔔 알림" 버튼(미니 창)이 모든 프로그램 위에 항상 떠 있음 (끌어서 위치 이동)
  * - 미니 창을 누르면 알림 목록 창이 열림 (sb-staff-notice.html)
  * - 새 알림이 오면: Windows 알림 + 소리, 미니 창·트레이 아이콘 깜빡임, 작업 표시줄 빨간 표시
@@ -113,7 +113,10 @@ function setCount(n) {
     if (!miniPinned()) setMiniPin(true);
     if (mini && loadState().mini !== false) { mini.showInactive(); mini.moveTop(); }
     ding();
-    if (win && !win.isFocused()) win.flashFrame(true);
+    // 큰 창이 닫혀 있을 때는 열지 않음 (작은 버튼만 띄움). flashFrame 은 숨은 창을 보이게 할 수 있어 보일 때만 사용
+    const wasVisible = !!(win && win.isVisible());
+    if (win && wasVisible && !win.isFocused()) win.flashFrame(true);
+    if (win && !wasVisible) setTimeout(() => { if (win && win.isVisible() && !win.isFocused()) win.hide(); }, 300);
     if (Notification.isSupported()) {
       const t = new Notification({ title: 'Frontier 업무 알림', body: '새 업무 알림이 있습니다. (안 읽음 ' + n + '건)', icon: ICON, silent: true }); // 소리는 앱이 직접 냄(중복 방지)
       t.on('click', showWindow); t.show();
