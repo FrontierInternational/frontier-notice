@@ -1,7 +1,7 @@
 {
   "name": "frontier-notice",
   "productName": "Frontier 업무 알림",
-  "version": "1.0.8",
+  "version": "1.0.9",
   "description": "프론티어 직원 업무 알림 - 항상 위에 떠 있는 작은 창",
   "main": "main.js",
   "author": "Frontier Korean Study Abroad",

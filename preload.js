@@ -10,5 +10,8 @@ contextBridge.exposeInMainWorld('frontierApp', {
   setLang: (l) => ipcRenderer.send('fa:lang', String(l || '')),
   onLang: (fn) => ipcRenderer.on('fa:lang', (_e, l) => fn(l)),
   setMiniWidth: (w) => ipcRenderer.send('fa:mini-width', Number(w) || 0),
+  dragStart: () => ipcRenderer.send('fa:drag', 'start'),
+  dragMove: (dx, dy) => ipcRenderer.send('fa:drag', 'move', Number(dx) || 0, Number(dy) || 0),
+  dragEnd: () => ipcRenderer.send('fa:drag', 'end'),
   ready: () => ipcRenderer.send('fa:mini-ready')
 });

@@ -3,29 +3,30 @@
 <style>
 #w{height:100%;display:inline-block}
 html,body{margin:0;height:100%;background:transparent;font-family:"Malgun Gothic","Noto Sans KR",sans-serif;overflow:hidden;user-select:none}
-.chip{box-sizing:border-box;height:100%;display:inline-flex;white-space:nowrap;align-items:center;gap:5px;padding:0 5px;border-radius:11px;background:#f0f9ff;border:1px solid #bae6fd;-webkit-app-region:drag}
+.chip{box-sizing:border-box;height:100%;display:inline-flex;white-space:nowrap;align-items:center;gap:5px;padding:0 5px;border-radius:11px;background:#f0f9ff;border:1px solid #bae6fd;cursor:grab;touch-action:none}
 .grip{flex:none;width:4px;height:14px;background:radial-gradient(circle,#7dbbd7 1px,transparent 1.1px) 0 0/4px 5px;opacity:.7}
-.btn{-webkit-app-region:no-drag;display:flex;align-items:center;gap:4px;min-width:0;cursor:pointer;border:0;background:transparent;font:600 12px "Malgun Gothic",sans-serif;color:#24435c;padding:4px 0;white-space:nowrap}
+.btn{display:flex;align-items:center;gap:4px;min-width:0;cursor:pointer;border:0;background:transparent;font:600 12px "Malgun Gothic",sans-serif;color:#24435c;padding:4px 0;white-space:nowrap}
 .btn:focus-visible{outline:2px solid #0284c7;outline-offset:1px;border-radius:5px}
 .bell{display:flex;align-items:center;color:#0284c7;flex:none}
 .bell svg{width:14px;height:14px}
 .n{box-sizing:border-box;flex:none;min-width:18px;height:18px;border-radius:9px;background:#0369a1;color:#fff;font-size:10px;line-height:18px;font-weight:700;font-variant-numeric:tabular-nums;display:none;align-items:center;justify-content:center;padding:0 4px}
 .on .n{display:inline-flex}
+.dragging .chip{cursor:grabbing}
 .on .chip{background:#fff1f0;border-color:#f87171}
 .on .bell{color:#dc2626}.on .btn{color:#7f1d1d}.on .n{background:#dc2626}
 .on.blink .chip{background:#fecaca;border-color:#dc2626}
 @media(prefers-reduced-motion:reduce){.on.blink .chip{background:#fff1f0;border-color:#f87171}}
-.pin{-webkit-app-region:no-drag;flex:none;display:flex;align-items:center;justify-content:center;width:20px;height:20px;border:0;border-radius:6px;background:transparent;cursor:pointer;color:#0284c7;padding:0;margin-left:auto}
+.pin{flex:none;display:flex;align-items:center;justify-content:center;width:20px;height:20px;border:0;border-radius:6px;background:transparent;cursor:pointer;color:#0284c7;padding:0;margin-left:auto}
 .pin:hover{background:#e0f2fe}
 .pin svg{width:13px;height:13px;transition:transform .15s;transform:rotate(-45deg)}
 .pin.off{color:#94a3b8}
 .pin.off svg{transform:rotate(0deg)}
 .pin:focus-visible{outline:2px solid #0284c7;outline-offset:1px}
 </style></head><body>
-<div id="w"><div class="chip"><span class="grip" title="끌어서 옮기기"></span><button class="btn" id="b" title="업무 알림 창 열기"><span class="bell" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"/><path d="M10 21h4M12 2V1"/></svg></span><span id="lbl">업무 알림</span><span class="n" id="n">0</span></button><button class="pin" id="p" title=""><svg viewBox="0 0 24 24" fill="currentColor"><path d="M15 3l6 6-2 1-3 3 .5 4.5L15 19l-4-4-5 5-1-1 5-5-4-4 1.5-1.5L12 9l3-3z"/></svg></button></div></div>
+<div id="w"><div class="chip"><span class="grip" title="끌어서 옮기기"></span><button class="btn" id="b" title="누르면 알림 창 열기 · 끌면 옮기기"><span class="bell" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"/><path d="M10 21h4M12 2V1"/></svg></span><span id="lbl">업무 알림</span><span class="n" id="n">0</span></button><button class="pin" id="p" title=""><svg viewBox="0 0 24 24" fill="currentColor"><path d="M15 3l6 6-2 1-3 3 .5 4.5L15 19l-4-4-5 5-1-1 5-5-4-4 1.5-1.5L12 9l3-3z"/></svg></button></div></div>
 <script>
 const w=document.getElementById('w'),n=document.getElementById('n');let t=null;
-document.getElementById('b').onclick=()=>window.frontierApp.openMain();
+
 window.frontierApp.onCount(c=>{n.textContent=c>99?'99+':c;w.classList.toggle('on',c>0);fit();clearInterval(t);w.classList.remove('blink');if(c>0)t=setInterval(()=>w.classList.toggle('blink'),700);});
 /* 새 알림 소리: Windows 알림 소리가 꺼져 있어도 앱이 직접 '딩동' 소리를 냄 */
 let ac=null;function ding(vol){try{ac=ac||new AudioContext();if(ac.state==='suspended')ac.resume();const v=Math.max(0.05,Math.min(1,vol||1));const t0=ac.currentTime;const comp=ac.createDynamicsCompressor();comp.connect(ac.destination);
@@ -39,5 +40,12 @@ const p=document.getElementById('p');
 function pinView(on){p.classList.toggle('off',!on);p.title=on?'고정됨: 다른 프로그램 위에 항상 보임 (누르면 고정 해제)':'고정 해제: 다른 창을 쓰면 뒤로 숨음 (누르면 고정)';}
 p.onclick=()=>window.frontierApp.togglePin();
 if(window.frontierApp.onPin)window.frontierApp.onPin(pinView);
+/* 버튼 아무 곳이나 끌어서 옮기기 (살짝 누르고 떼면 알림 창 열기) */
+(function(){const chip=document.querySelector('.chip'),b=document.getElementById('b');let st=null,moved=false;
+chip.addEventListener('pointerdown',e=>{if(e.button!==0||e.target.closest('#p'))return;st={x:e.screenX,y:e.screenY,id:e.pointerId};moved=false;try{chip.setPointerCapture(e.pointerId);}catch(_){}window.frontierApp.dragStart&&window.frontierApp.dragStart();});
+chip.addEventListener('pointermove',e=>{if(!st||e.pointerId!==st.id)return;const dx=e.screenX-st.x,dy=e.screenY-st.y;if(!moved&&Math.hypot(dx,dy)<4)return;moved=true;w.classList.add('dragging');window.frontierApp.dragMove&&window.frontierApp.dragMove(dx,dy);});
+const end=e=>{if(!st||e.pointerId!==st.id)return;st=null;w.classList.remove('dragging');if(moved){window.frontierApp.dragEnd&&window.frontierApp.dragEnd();}else if(!e.target.closest('#p')&&e.type==='pointerup'){window.frontierApp.openMain();}};
+chip.addEventListener('pointerup',end);chip.addEventListener('pointercancel',end);
+b.onclick=e=>e.preventDefault();})();
 window.frontierApp.ready();
 </script></body></html>

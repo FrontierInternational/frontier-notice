@@ -1,4 +1,4 @@
-/* Frontier 업무 알림 (Windows 데스크톱 앱) v1.0.8
+/* Frontier 업무 알림 (Windows 데스크톱 앱) v1.0.9
  * - 작은 "🔔 알림" 버튼(미니 창)이 모든 프로그램 위에 항상 떠 있음 (끌어서 위치 이동)
  * - 미니 창을 누르면 알림 목록 창이 열림 (sb-staff-notice.html)
  * - 새 알림이 오면: Windows 알림 + 소리, 미니 창·트레이 아이콘 깜빡임, 작업 표시줄 빨간 표시
@@ -186,6 +186,13 @@ ipcMain.on('fa:mini-ready', () => { if (mini) { mini.webContents.send('fa:count'
 const LANGS = ['ko', 'en', 'vi', 'zh', 'mn', 'my'];
 ipcMain.on('fa:lang', (_e, l) => { if (!LANGS.includes(l)) return; saveState({ lang: l }); if (mini) mini.webContents.send('fa:lang', l); });
 ipcMain.on('fa:mini-width', (_e, w) => { if (!mini) return; const ww = Math.max(100, Math.min(260, Math.round(w))); const [cw] = mini.getSize(); if (cw !== ww) { mini.setResizable(true); mini.setSize(ww, 34); mini.setResizable(false); } });
+let dragFrom = null;
+ipcMain.on('fa:drag', (_e, kind, dx, dy) => {
+  if (!mini) return;
+  if (kind === 'start') { const [x, y] = mini.getPosition(); dragFrom = { x, y }; return; }
+  if (kind === 'move' && dragFrom) { mini.setPosition(Math.round(dragFrom.x + dx), Math.round(dragFrom.y + dy)); return; }
+  if (kind === 'end') { dragFrom = null; const [x, y] = mini.getPosition(); saveState({ miniX: x, miniY: y }); }
+});
 ipcMain.on('fa:pin-toggle', () => setMiniPin(!miniPinned()));
 
 app.whenReady().then(() => {
