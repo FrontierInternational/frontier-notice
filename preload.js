@@ -1,3 +1,8 @@
-// 앱 안 화면에 '앱으로 실행 중' 표시만 넘김 (비밀번호·키는 다루지 않음)
-const { contextBridge } = require('electron');
-contextBridge.exposeInMainWorld('frontierApp', { isApp: true, version: process.env.npm_package_version || '' });
+// 앱 안 화면과 앱(메인)이 주고받는 최소 통로. 비밀번호·키는 다루지 않음
+const { contextBridge, ipcRenderer } = require('electron');
+contextBridge.exposeInMainWorld('frontierApp', {
+  isApp: true,
+  openMain: () => ipcRenderer.send('fa:open-main'),
+  onCount: (fn) => ipcRenderer.on('fa:count', (_e, n) => fn(n)),
+  ready: () => ipcRenderer.send('fa:mini-ready')
+});

@@ -1,11 +1,11 @@
-/* Frontier 업무 알림 (Windows 데스크톱 앱)
- * - 직원 업무 알림 화면(sb-staff-notice.html)을 작은 창으로 띄우고, 다른 프로그램 위에 항상 고정
- * - 컴퓨터를 켜면 자동 실행, 닫기(X)를 누르면 오른쪽 아래 트레이로 숨김
- * - 새 알림은 Windows 알림(소리 포함)으로 뜨고, 누르면 직원관리 화면이 기본 브라우저에서 열림
- * - 새 버전이 GitHub에 올라오면 자동으로 받아 다음 실행 때 적용
+/* Frontier 업무 알림 (Windows 데스크톱 앱) v1.0.1
+ * - 작은 "🔔 알림" 버튼(미니 창)이 모든 프로그램 위에 항상 떠 있음 (끌어서 위치 이동)
+ * - 미니 창을 누르면 알림 목록 창이 열림 (sb-staff-notice.html)
+ * - 새 알림이 오면: Windows 알림 + 소리, 미니 창·트레이 아이콘 깜빡임, 작업 표시줄 빨간 표시
+ * - 컴퓨터를 켜면 자동 실행, X를 누르면 숨김(트레이), 새 버전 자동 업데이트
  * 비밀번호·키는 저장하지 않음. 로그인은 화면 안에서 직원이 직접 함.
  */
-const { app, BrowserWindow, Tray, Menu, shell, nativeImage, powerMonitor, session, dialog } = require('electron');
+const { app, BrowserWindow, Tray, Menu, shell, nativeImage, powerMonitor, session, dialog, ipcMain, Notification, screen } = require('electron');
 const path = require('path');
 const fs = require('fs');
 
@@ -13,59 +13,114 @@ const SITE = 'https://www.gokoreastudy.co.kr';
 const START_URL = SITE + '/sb-staff-notice.html?app=1';
 const ALLOWED_HOSTS = ['www.gokoreastudy.co.kr', 'gokoreastudy.co.kr'];
 const ICON = path.join(__dirname, 'build', 'icon.png');
+const ICON_ALERT = path.join(__dirname, 'build', 'icon-alert.png');
 
-let win = null, tray = null, quitting = false;
+app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required'); // 알림 소리가 클릭 없이도 나게
+
+let win = null, mini = null, tray = null, quitting = false, count = 0, blinkTimer = null, greet = '';
 const statePath = () => path.join(app.getPath('userData'), 'window-state.json');
 function loadState() { try { return JSON.parse(fs.readFileSync(statePath(), 'utf8')); } catch (_) { return {}; } }
 function saveState(patch) { const s = Object.assign(loadState(), patch); try { fs.writeFileSync(statePath(), JSON.stringify(s)); } catch (_) {} return s; }
 
 if (!app.requestSingleInstanceLock()) { app.quit(); }
 app.on('second-instance', () => showWindow());
-app.setAppUserModelId('kr.co.gokoreastudy.notice'); // Windows 알림에 앱 이름이 나오게
+app.setAppUserModelId('kr.co.gokoreastudy.notice');
 
 function showWindow() { if (!win) return; if (win.isMinimized()) win.restore(); win.show(); win.focus(); }
+function onScreen(b) { // 모니터 구성이 바뀌어도 화면 밖으로 사라지지 않게
+  if (b.x == null || b.y == null) return false;
+  return screen.getAllDisplays().some(d => b.x >= d.workArea.x - 20 && b.y >= d.workArea.y - 20 && b.x < d.workArea.x + d.workArea.width - 40 && b.y < d.workArea.y + d.workArea.height - 30);
+}
 
 function createWindow() {
   const st = loadState();
   const pinned = st.pinned !== false;
+  const b = onScreen(st) ? st : {};
   win = new BrowserWindow({
-    width: st.width || 400, height: st.height || 620, x: st.x, y: st.y,
+    width: st.width || 420, height: st.height || 640, x: b.x, y: b.y,
     minWidth: 300, minHeight: 360,
     title: 'Frontier 업무 알림', icon: ICON, autoHideMenuBar: true,
     alwaysOnTop: pinned, show: false,
-    webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true }
+    webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true, backgroundThrottling: false }
   });
   if (pinned) win.setAlwaysOnTop(true, 'floating');
   win.loadURL(START_URL);
-  win.once('ready-to-show', () => { if (!process.argv.includes('--hidden')) win.show(); });
+  win.once('ready-to-show', () => { if (st.mini === false && !process.argv.includes('--hidden')) win.show(); });
 
-  const remember = () => { if (!win || win.isMinimized() || win.isMaximized()) return; const b = win.getBounds(); saveState({ x: b.x, y: b.y, width: b.width, height: b.height }); };
+  const remember = () => { if (!win || win.isMinimized() || win.isMaximized()) return; const r = win.getBounds(); saveState({ x: r.x, y: r.y, width: r.width, height: r.height }); };
   win.on('moved', remember); win.on('resized', remember);
-  // X를 누르면 끄지 않고 트레이로 숨김 (알림은 계속 받음)
   win.on('close', (e) => { if (!quitting) { e.preventDefault(); win.hide(); } });
+  win.on('focus', () => win.flashFrame(false));
 
-  // 새 창 열기(알림 클릭 → 직원관리 등)는 기본 브라우저로
   win.webContents.setWindowOpenHandler(({ url }) => { if (/^https?:\/\//i.test(url)) shell.openExternal(url); return { action: 'deny' }; });
-  // 우리 사이트 밖으로 이동하려 하면 브라우저로 넘김
   win.webContents.on('will-navigate', (e, url) => {
     try { const u = new URL(url); if (!ALLOWED_HOSTS.includes(u.hostname)) { e.preventDefault(); shell.openExternal(url); } } catch (_) { e.preventDefault(); }
   });
-  // 인터넷이 끊겼다가 돌아오면 다시 불러오기
   win.webContents.on('did-fail-load', (_e, code) => { if (code !== -3) setTimeout(() => win && win.loadURL(START_URL), 15000); });
+
+  // 화면 제목 "(3) 업무 알림 · …" 에서 안 읽은 수를 읽어 깜빡임·소리·작업 표시줄 표시
+  win.webContents.on('page-title-updated', (e, title) => {
+    const m = /^\((\d+)\)/.exec(title || '');
+    const n = m ? parseInt(m[1], 10) : 0;
+    if (/님의 오늘을 응원합니다|Cheering|Chúc|为|өнөөдр|ယနေ့/.test(title)) greet = title.replace(/^\(\d+\)\s*/, '');
+    e.preventDefault();
+    win.setTitle((n ? '(' + n + ') ' : '') + (greet || 'Frontier 업무 알림'));
+    setCount(n);
+  });
 }
 
+function createMini() {
+  const st = loadState();
+  const wa = screen.getPrimaryDisplay().workArea;
+  const pos = onScreen({ x: st.miniX, y: st.miniY }) ? { x: st.miniX, y: st.miniY } : { x: wa.x + wa.width - 170, y: wa.y + 80 };
+  mini = new BrowserWindow({
+    width: 150, height: 50, x: pos.x, y: pos.y, frame: false, resizable: false, transparent: true, skipTaskbar: true,
+    alwaysOnTop: true, focusable: true, show: false, hasShadow: false,
+    webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true }
+  });
+  mini.setAlwaysOnTop(true, 'screen-saver');
+  mini.setVisibleOnAllWorkspaces(true);
+  mini.loadFile(path.join(__dirname, 'mini.html'));
+  mini.once('ready-to-show', () => { if (loadState().mini !== false) mini.showInactive(); });
+  mini.on('moved', () => { const r = mini.getBounds(); saveState({ miniX: r.x, miniY: r.y }); });
+  mini.on('close', (e) => { if (!quitting) { e.preventDefault(); mini.hide(); } });
+}
+
+function setCount(n) {
+  const before = count; count = n;
+  if (mini) mini.webContents.send('fa:count', n);
+  if (win) win.setOverlayIcon(n ? nativeImage.createFromPath(ICON_ALERT).resize({ width: 16, height: 16 }) : null, n ? '새 알림 ' + n + '건' : '');
+  if (tray) tray.setToolTip(n ? 'Frontier 업무 알림 - 안 읽음 ' + n + '건' : 'Frontier 업무 알림');
+  clearInterval(blinkTimer); blinkTimer = null;
+  if (tray) tray.setImage(trayImg(false));
+  if (n > 0) {
+    let on = false;
+    blinkTimer = setInterval(() => { on = !on; if (tray) tray.setImage(trayImg(on)); }, 700);
+  }
+  if (n > before) {
+    if (win && !win.isFocused()) win.flashFrame(true);
+    if (Notification.isSupported()) {
+      const t = new Notification({ title: 'Frontier 업무 알림', body: '새 업무 알림이 있습니다. (안 읽음 ' + n + '건)', icon: ICON, silent: false });
+      t.on('click', showWindow); t.show();
+    }
+  }
+}
+function trayImg(alert) { return nativeImage.createFromPath(alert ? ICON_ALERT : ICON).resize({ width: 16, height: 16 }); }
+
 function buildTray() {
-  tray = new Tray(nativeImage.createFromPath(ICON).resize({ width: 16, height: 16 }));
+  tray = new Tray(trayImg(false));
   tray.setToolTip('Frontier 업무 알림');
   const refresh = () => {
     const st = loadState();
     const login = app.getLoginItemSettings();
     tray.setContextMenu(Menu.buildFromTemplate([
       { label: '알림 창 열기', click: showWindow },
-      { label: '항상 위에 고정', type: 'checkbox', checked: st.pinned !== false, click: (m) => { saveState({ pinned: m.checked }); if (win) win.setAlwaysOnTop(m.checked, 'floating'); refresh(); } },
+      { label: '작은 알림 버튼 보이기', type: 'checkbox', checked: st.mini !== false, click: (m) => { saveState({ mini: m.checked }); if (mini) (m.checked ? mini.showInactive() : mini.hide()); refresh(); } },
+      { label: '알림 창 항상 위에 고정', type: 'checkbox', checked: st.pinned !== false, click: (m) => { saveState({ pinned: m.checked }); if (win) win.setAlwaysOnTop(m.checked, 'floating'); refresh(); } },
       { label: '컴퓨터 켤 때 자동 실행', type: 'checkbox', checked: !!login.openAtLogin, click: (m) => { app.setLoginItemSettings({ openAtLogin: m.checked, args: ['--hidden'] }); refresh(); } },
       { type: 'separator' },
-      { label: '새로고침', click: () => win && win.loadURL(START_URL) },
+      { label: '새로고침', click: () => { if (win) { win.loadURL(START_URL); showWindow(); } } },
+      { label: '작은 알림 버튼 위치 초기화', click: () => { const wa = screen.getPrimaryDisplay().workArea; if (mini) { mini.setPosition(wa.x + wa.width - 170, wa.y + 80); mini.showInactive(); } saveState({ miniX: null, miniY: null, mini: true }); refresh(); } },
       { label: '직원관리 화면 열기 (브라우저)', click: () => shell.openExternal(SITE + '/sb-internal-staff-dashboard.html') },
       { label: '업데이트 확인', click: () => checkUpdates(true) },
       { type: 'separator' },
@@ -93,19 +148,22 @@ function checkUpdates(manual) {
   } catch (_) {}
 }
 
+ipcMain.on('fa:open-main', () => { if (win && win.isVisible() && win.isFocused()) win.hide(); else showWindow(); });
+ipcMain.on('fa:mini-ready', () => { if (mini) mini.webContents.send('fa:count', count); });
+
 app.whenReady().then(() => {
-  // 알림(바탕화면 알림) 권한은 우리 사이트에만 허용
   session.defaultSession.setPermissionRequestHandler((wc, perm, cb, details) => {
     try { const host = new URL(details.requestingUrl || wc.getURL()).hostname; cb(perm === 'notifications' && ALLOWED_HOSTS.includes(host)); } catch (_) { cb(false); }
   });
-  // 처음 설치했을 때는 자동 실행을 켜 둠
   const st = loadState();
   if (!st.firstRunDone) { app.setLoginItemSettings({ openAtLogin: true, args: ['--hidden'] }); saveState({ firstRunDone: true, pinned: true }); }
   createWindow();
+  createMini();
   buildTray();
-  // 절전에서 깨어나면 알림 다시 연결
+  // 처음 설치했거나 로그인이 필요할 수 있으니 첫 실행에는 알림 창도 보여 줌
+  if (!st.firstRunDone && win) win.once('ready-to-show', () => win.show());
   powerMonitor.on('resume', () => setTimeout(() => win && win.loadURL(START_URL), 5000));
   if (app.isPackaged) { setTimeout(() => checkUpdates(false), 30000); setInterval(() => checkUpdates(false), 6 * 60 * 60 * 1000); }
 });
 app.on('before-quit', () => { quitting = true; });
-app.on('window-all-closed', (e) => { /* 트레이에 남겨 둠 */ });
+app.on('window-all-closed', () => { /* 트레이에 남겨 둠 */ });

@@ -1,0 +1,20 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<style>
+#w{height:100%}
+html,body{margin:0;height:100%;background:transparent;font-family:"Malgun Gothic","Noto Sans KR",sans-serif;overflow:hidden;user-select:none}
+.chip{box-sizing:border-box;height:100%;display:flex;align-items:center;gap:8px;padding:0 10px 0 6px;border-radius:14px;background:#fff7e6;border:2px solid #e8b04a;box-shadow:0 4px 14px rgba(0,0,0,.18);-webkit-app-region:drag}
+.grip{width:8px;height:26px;border-left:2px dotted #c99a45;border-right:2px dotted #c99a45;opacity:.6}
+.btn{-webkit-app-region:no-drag;display:flex;align-items:center;gap:6px;cursor:pointer;border:0;background:transparent;font:700 15px "Malgun Gothic",sans-serif;color:#1e3a5f;padding:6px 4px}
+.bell{font-size:18px}
+.n{min-width:22px;height:22px;border-radius:11px;background:#d92d20;color:#fff;font-size:13px;display:none;align-items:center;justify-content:center;padding:0 6px}
+.on .n{display:inline-flex}
+.on.blink .chip{background:#ffe1dc;border-color:#d92d20}
+</style></head><body>
+<div id="w"><div class="chip"><span class="grip" title="끌어서 옮기기"></span><button class="btn" id="b" title="알림 창 열기"><span class="bell">🔔</span>알림<span class="n" id="n">0</span></button></div></div>
+<script>
+const w=document.getElementById('w'),n=document.getElementById('n');let t=null;
+document.getElementById('b').onclick=()=>window.frontierApp.openMain();
+window.frontierApp.onCount(c=>{n.textContent=c>99?'99+':c;w.classList.toggle('on',c>0);clearInterval(t);w.classList.remove('blink');if(c>0)t=setInterval(()=>w.classList.toggle('blink'),700);});
+window.frontierApp.ready();
+</script></body></html>

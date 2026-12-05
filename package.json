@@ -1,7 +1,7 @@
 {
   "name": "frontier-notice",
   "productName": "Frontier 업무 알림",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "프론티어 직원 업무 알림 - 항상 위에 떠 있는 작은 창",
   "main": "main.js",
   "author": "Frontier Korean Study Abroad",
@@ -23,8 +23,17 @@
     "appId": "kr.co.gokoreastudy.notice",
     "productName": "Frontier 업무 알림",
     "artifactName": "Frontier-Notice-Setup-${version}.${ext}",
-    "files": ["main.js", "preload.js", "build/icon.png"],
-    "win": { "target": "nsis", "icon": "build/icon.png" },
+    "files": [
+      "main.js",
+      "preload.js",
+      "mini.html",
+      "build/icon.png",
+      "build/icon-alert.png"
+    ],
+    "win": {
+      "target": "nsis",
+      "icon": "build/icon.png"
+    },
     "nsis": {
       "oneClick": true,
       "perMachine": false,
@@ -32,6 +41,10 @@
       "createStartMenuShortcut": true,
       "shortcutName": "Frontier 업무 알림"
     },
-    "publish": [{ "provider": "github" }]
+    "publish": [
+      {
+        "provider": "github"
+      }
+    ]
   }
 }
