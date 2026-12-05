@@ -1,4 +1,4 @@
-/* Frontier 업무 알림 (Windows 데스크톱 앱) v1.0.5
+/* Frontier 업무 알림 (Windows 데스크톱 앱) v1.0.6
  * - 작은 "🔔 알림" 버튼(미니 창)이 모든 프로그램 위에 항상 떠 있음 (끌어서 위치 이동)
  * - 미니 창을 누르면 알림 목록 창이 열림 (sb-staff-notice.html)
  * - 새 알림이 오면: Windows 알림 + 소리, 미니 창·트레이 아이콘 깜빡임, 작업 표시줄 빨간 표시
@@ -109,6 +109,9 @@ function setCount(n) {
     blinkTimer = setInterval(() => { on = !on; if (tray) tray.setImage(trayImg(on)); }, 700);
   }
   if (n > before) {
+    // 새 알림이 오면 핀을 다시 세우고(고정) 작은 버튼을 맨 위로 띄움
+    if (!miniPinned()) setMiniPin(true);
+    if (mini && loadState().mini !== false) { mini.showInactive(); mini.moveTop(); }
     ding();
     if (win && !win.isFocused()) win.flashFrame(true);
     if (Notification.isSupported()) {
@@ -162,7 +165,7 @@ function checkUpdates(manual) {
       });
       if (manual) updater.on('update-not-available', () => dialog.showMessageBox({ type: 'info', title: '업데이트', message: '지금 최신 버전입니다. (' + app.getVersion() + ')' }));
     }
-    updater.checkForUpdates().catch(() => { if (manual) dialog.showMessageBox({ type: 'warning', title: '업데이트', message: '업데이트를 확인하지 못했습니다. 인터넷 연결을 확인해 주세요.' }); });
+    updater.checkForUpdates().catch(() => { if (manual) dialog.showMessageBox({ type: 'warning', title: '업데이트', message: '업데이트를 확인하지 못했습니다.', detail: '새 버전을 막 올린 경우 준비에 5분쯤 걸립니다. 잠시 후 다시 눌러 주세요. 계속 안 되면 인터넷 연결을 확인해 주세요.' }); });
   } catch (_) {}
 }
 
