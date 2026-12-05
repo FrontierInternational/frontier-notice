@@ -1,4 +1,4 @@
-/* Frontier 업무 알림 (Windows 데스크톱 앱) v1.0.7
+/* Frontier 업무 알림 (Windows 데스크톱 앱) v1.0.8
  * - 작은 "🔔 알림" 버튼(미니 창)이 모든 프로그램 위에 항상 떠 있음 (끌어서 위치 이동)
  * - 미니 창을 누르면 알림 목록 창이 열림 (sb-staff-notice.html)
  * - 새 알림이 오면: Windows 알림 + 소리, 미니 창·트레이 아이콘 깜빡임, 작업 표시줄 빨간 표시
@@ -94,8 +94,16 @@ function applyMiniPin() {
   mini.webContents.send('fa:pin', on);
   if (win) win.webContents.send('fa:pin', on); // 알림 창 안의 📌 핀도 같은 상태로
 }
-function setMiniPin(on) { saveState({ miniTop: on }); applyMiniPin(); if (rebuildTray) rebuildTray(); }
+function setMiniPin(on) { saveState({ miniTop: on }); applyMiniPin(); if (on && mini && mini.isVisible()) mini.moveTop(); if (rebuildTray) rebuildTray(); }
 let rebuildTray = null;
+// 작은 버튼을 확실히 맨 위로: 다른 창 뒤에 깔려 있었으면 한 번 숨겼다가 다시 띄움 (Windows 창 순서 재배치)
+function raiseMini(wasBehind) {
+  if (!mini || loadState().mini === false) return;
+  if (wasBehind && mini.isVisible()) mini.hide();
+  mini.setAlwaysOnTop(true, 'screen-saver');
+  mini.showInactive(); mini.moveTop();
+  setTimeout(() => { if (mini && miniPinned()) { mini.setAlwaysOnTop(true, 'screen-saver'); mini.moveTop(); } }, 600);
+}
 
 function setCount(n) {
   const before = count; count = n;
@@ -110,8 +118,9 @@ function setCount(n) {
   }
   if (n > before) {
     // 새 알림이 오면 핀을 다시 세우고(고정) 작은 버튼을 맨 위로 띄움
-    if (!miniPinned()) setMiniPin(true);
-    if (mini && loadState().mini !== false) { mini.showInactive(); mini.moveTop(); }
+    const wasUnpinned = !miniPinned();
+    if (wasUnpinned) setMiniPin(true);
+    raiseMini(wasUnpinned);
     ding();
     // 큰 창이 닫혀 있을 때는 열지 않음 (작은 버튼만 띄움). flashFrame 은 숨은 창을 보이게 할 수 있어 보일 때만 사용
     const wasVisible = !!(win && win.isVisible());
