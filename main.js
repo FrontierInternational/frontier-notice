@@ -1,4 +1,4 @@
-/* Frontier 업무 알림 (Windows 데스크톱 앱) v1.0.2
+/* Frontier 업무 알림 (Windows 데스크톱 앱) v1.0.5
  * - 작은 "🔔 알림" 버튼(미니 창)이 모든 프로그램 위에 항상 떠 있음 (끌어서 위치 이동)
  * - 미니 창을 누르면 알림 목록 창이 열림 (sb-staff-notice.html)
  * - 새 알림이 오면: Windows 알림 + 소리, 미니 창·트레이 아이콘 깜빡임, 작업 표시줄 빨간 표시
@@ -34,7 +34,7 @@ function onScreen(b) { // 모니터 구성이 바뀌어도 화면 밖으로 사�
 
 function createWindow() {
   const st = loadState();
-  const pinned = st.pinned !== false;
+  const pinned = st.winTop === true; // 알림 창은 기본으로 고정 안 함 (작은 버튼이 대신 알려 줌)
   const b = onScreen(st) ? st : {};
   win = new BrowserWindow({
     width: st.width || 420, height: st.height || 640, x: b.x, y: b.y,
@@ -45,6 +45,7 @@ function createWindow() {
   });
   if (pinned) win.setAlwaysOnTop(true, 'floating');
   win.loadURL(START_URL);
+  win.webContents.on('did-finish-load', () => { if (win) win.webContents.send('fa:pin', miniPinned()); });
   win.once('ready-to-show', () => { if (st.mini === false && !process.argv.includes('--hidden')) win.show(); });
 
   const remember = () => { if (!win || win.isMinimized() || win.isMaximized()) return; const r = win.getBounds(); saveState({ x: r.x, y: r.y, width: r.width, height: r.height }); };
@@ -72,19 +73,29 @@ function createWindow() {
 function createMini() {
   const st = loadState();
   const wa = screen.getPrimaryDisplay().workArea;
-  const pos = onScreen({ x: st.miniX, y: st.miniY }) ? { x: st.miniX, y: st.miniY } : { x: wa.x + wa.width - 170, y: wa.y + 80 };
+  const pos = onScreen({ x: st.miniX, y: st.miniY }) ? { x: st.miniX, y: st.miniY } : { x: wa.x + wa.width - 150, y: wa.y + 80 };
   mini = new BrowserWindow({
-    width: 150, height: 50, x: pos.x, y: pos.y, frame: false, resizable: false, transparent: true, skipTaskbar: true,
+    width: 140, height: 34, x: pos.x, y: pos.y, frame: false, resizable: false, transparent: true, skipTaskbar: true,
     alwaysOnTop: true, focusable: true, show: false, hasShadow: false,
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true }
   });
-  mini.setAlwaysOnTop(true, 'screen-saver');
+  applyMiniPin();
   mini.setVisibleOnAllWorkspaces(true);
   mini.loadFile(path.join(__dirname, 'mini.html'));
   mini.once('ready-to-show', () => { if (loadState().mini !== false) mini.showInactive(); });
   mini.on('moved', () => { const r = mini.getBounds(); saveState({ miniX: r.x, miniY: r.y }); });
   mini.on('close', (e) => { if (!quitting) { e.preventDefault(); mini.hide(); } });
 }
+
+function miniPinned() { return loadState().miniTop !== false; }
+function applyMiniPin() {
+  if (!mini) return; const on = miniPinned();
+  if (on) mini.setAlwaysOnTop(true, 'screen-saver'); else mini.setAlwaysOnTop(false);
+  mini.webContents.send('fa:pin', on);
+  if (win) win.webContents.send('fa:pin', on); // 알림 창 안의 📌 핀도 같은 상태로
+}
+function setMiniPin(on) { saveState({ miniTop: on }); applyMiniPin(); if (rebuildTray) rebuildTray(); }
+let rebuildTray = null;
 
 function setCount(n) {
   const before = count; count = n;
@@ -98,7 +109,7 @@ function setCount(n) {
     blinkTimer = setInterval(() => { on = !on; if (tray) tray.setImage(trayImg(on)); }, 700);
   }
   if (n > before) {
-    if (mini) mini.webContents.send('fa:ding');
+    ding();
     if (win && !win.isFocused()) win.flashFrame(true);
     if (Notification.isSupported()) {
       const t = new Notification({ title: 'Frontier 업무 알림', body: '새 업무 알림이 있습니다. (안 읽음 ' + n + '건)', icon: ICON, silent: true }); // 소리는 앱이 직접 냄(중복 방지)
@@ -106,6 +117,8 @@ function setCount(n) {
     }
   }
 }
+const VOL = { small: 0.35, normal: 0.7, big: 1 };
+function ding() { const st = loadState(); if (st.sound === 'off') return; const v = VOL[st.sound || 'big'] || 1; if (mini) mini.webContents.send('fa:ding', v); }
 function trayImg(alert) { return nativeImage.createFromPath(alert ? ICON_ALERT : ICON).resize({ width: 16, height: 16 }); }
 
 function buildTray() {
@@ -117,12 +130,14 @@ function buildTray() {
     tray.setContextMenu(Menu.buildFromTemplate([
       { label: '알림 창 열기', click: showWindow },
       { label: '작은 알림 버튼 보이기', type: 'checkbox', checked: st.mini !== false, click: (m) => { saveState({ mini: m.checked }); if (mini) (m.checked ? mini.showInactive() : mini.hide()); refresh(); } },
-      { label: '알림 창 항상 위에 고정', type: 'checkbox', checked: st.pinned !== false, click: (m) => { saveState({ pinned: m.checked }); if (win) win.setAlwaysOnTop(m.checked, 'floating'); refresh(); } },
+      { label: '작은 알림 버튼 고정 (항상 위에 보이기)', type: 'checkbox', checked: st.miniTop !== false, click: (m) => setMiniPin(m.checked) },
+      { label: '알림 창도 항상 위에 고정', type: 'checkbox', checked: st.winTop === true, click: (m) => { saveState({ winTop: m.checked }); if (win) win.setAlwaysOnTop(m.checked, 'floating'); refresh(); } },
       { label: '컴퓨터 켤 때 자동 실행', type: 'checkbox', checked: !!login.openAtLogin, click: (m) => { app.setLoginItemSettings({ openAtLogin: m.checked, args: ['--hidden'] }); refresh(); } },
       { type: 'separator' },
       { label: '새로고침', click: () => { if (win) { win.loadURL(START_URL); showWindow(); } } },
-      { label: '작은 알림 버튼 위치 초기화', click: () => { const wa = screen.getPrimaryDisplay().workArea; if (mini) { mini.setPosition(wa.x + wa.width - 170, wa.y + 80); mini.showInactive(); } saveState({ miniX: null, miniY: null, mini: true }); refresh(); } },
-      { label: '알림 소리 시험', click: () => { if (mini) mini.webContents.send('fa:ding'); } },
+      { label: '작은 알림 버튼 위치 초기화', click: () => { const wa = screen.getPrimaryDisplay().workArea; if (mini) { mini.setPosition(wa.x + wa.width - 200, wa.y + 80); mini.showInactive(); } saveState({ miniX: null, miniY: null, mini: true }); refresh(); } },
+      { label: '알림 소리', submenu: [['big', '크게'], ['normal', '보통'], ['small', '작게'], ['off', '끄기']].map(([k, l]) => ({ label: l, type: 'radio', checked: (st.sound || 'big') === k, click: () => { saveState({ sound: k }); refresh(); ding(); } })) },
+      { label: '알림 소리 시험', click: () => ding() },
       { label: '직원관리 화면 열기 (브라우저)', click: () => shell.openExternal(SITE + '/sb-internal-staff-dashboard.html') },
       { label: '업데이트 확인', click: () => checkUpdates(true) },
       { type: 'separator' },
@@ -130,6 +145,7 @@ function buildTray() {
       { label: '종료', click: () => { quitting = true; app.quit(); } }
     ]));
   };
+  rebuildTray = refresh;
   refresh();
   tray.on('click', () => { if (win && win.isVisible() && win.isFocused()) win.hide(); else showWindow(); });
 }
@@ -151,14 +167,18 @@ function checkUpdates(manual) {
 }
 
 ipcMain.on('fa:open-main', () => { if (win && win.isVisible() && win.isFocused()) win.hide(); else showWindow(); });
-ipcMain.on('fa:mini-ready', () => { if (mini) mini.webContents.send('fa:count', count); });
+ipcMain.on('fa:mini-ready', () => { if (mini) { mini.webContents.send('fa:count', count); mini.webContents.send('fa:pin', miniPinned()); mini.webContents.send('fa:lang', loadState().lang || 'ko'); } });
+const LANGS = ['ko', 'en', 'vi', 'zh', 'mn', 'my'];
+ipcMain.on('fa:lang', (_e, l) => { if (!LANGS.includes(l)) return; saveState({ lang: l }); if (mini) mini.webContents.send('fa:lang', l); });
+ipcMain.on('fa:mini-width', (_e, w) => { if (!mini) return; const ww = Math.max(100, Math.min(260, Math.round(w))); const [cw] = mini.getSize(); if (cw !== ww) { mini.setResizable(true); mini.setSize(ww, 34); mini.setResizable(false); } });
+ipcMain.on('fa:pin-toggle', () => setMiniPin(!miniPinned()));
 
 app.whenReady().then(() => {
   session.defaultSession.setPermissionRequestHandler((wc, perm, cb, details) => {
     try { const host = new URL(details.requestingUrl || wc.getURL()).hostname; cb(perm === 'notifications' && ALLOWED_HOSTS.includes(host)); } catch (_) { cb(false); }
   });
   const st = loadState();
-  if (!st.firstRunDone) { app.setLoginItemSettings({ openAtLogin: true, args: ['--hidden'] }); saveState({ firstRunDone: true, pinned: true }); }
+  if (!st.firstRunDone) { app.setLoginItemSettings({ openAtLogin: true, args: ['--hidden'] }); saveState({ firstRunDone: true }); }
   createWindow();
   createMini();
   buildTray();

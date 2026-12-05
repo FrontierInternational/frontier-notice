@@ -4,6 +4,11 @@ contextBridge.exposeInMainWorld('frontierApp', {
   isApp: true,
   openMain: () => ipcRenderer.send('fa:open-main'),
   onCount: (fn) => ipcRenderer.on('fa:count', (_e, n) => fn(n)),
-  onDing: (fn) => ipcRenderer.on('fa:ding', () => fn()),
+  onDing: (fn) => ipcRenderer.on('fa:ding', (_e, v) => fn(v)),
+  togglePin: () => ipcRenderer.send('fa:pin-toggle'),
+  onPin: (fn) => ipcRenderer.on('fa:pin', (_e, on) => fn(!!on)),
+  setLang: (l) => ipcRenderer.send('fa:lang', String(l || '')),
+  onLang: (fn) => ipcRenderer.on('fa:lang', (_e, l) => fn(l)),
+  setMiniWidth: (w) => ipcRenderer.send('fa:mini-width', Number(w) || 0),
   ready: () => ipcRenderer.send('fa:mini-ready')
 });
