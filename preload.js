@@ -2,6 +2,7 @@
 const { contextBridge, ipcRenderer } = require('electron');
 contextBridge.exposeInMainWorld('frontierApp', {
   isApp: true,
+  proto: true, // v1.0.11: 홈페이지 🔔알림 버튼으로 이 앱을 열 수 있음
   openMain: () => ipcRenderer.send('fa:open-main'),
   onCount: (fn) => ipcRenderer.on('fa:count', (_e, n) => fn(n)),
   onDing: (fn) => ipcRenderer.on('fa:ding', (_e, v) => fn(v)),

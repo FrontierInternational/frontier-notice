@@ -1,4 +1,5 @@
-/* Frontier 업무 알림 (Windows 데스크톱 앱) v1.0.10
+/* Frontier 업무 알림 (Windows 데스크톱 앱) v1.0.11
+ * - v1.0.11 (12/8): 홈페이지 🔔알림 버튼을 누르면 웹 창 대신 이 앱 알림 창이 열림 (frontier-notice:// 연결)
  * - 작은 "🔔 알림" 버튼(미니 창)이 모든 프로그램 위에 항상 떠 있음 (끌어서 위치 이동)
  * - 미니 창을 누르면 알림 목록 창이 열림 (sb-staff-notice.html)
  * - 새 알림이 오면: Windows 알림 + 소리, 미니 창·트레이 아이콘 깜빡임, 작업 표시줄 빨간 표시
@@ -23,6 +24,11 @@ function loadState() { try { return JSON.parse(fs.readFileSync(statePath(), 'utf
 function saveState(patch) { const s = Object.assign(loadState(), patch); try { fs.writeFileSync(statePath(), JSON.stringify(s)); } catch (_) {} return s; }
 
 if (!app.requestSingleInstanceLock()) { app.quit(); }
+// 진수 12/8: 홈페이지의 🔔알림 버튼이 frontier-notice://open 으로 이 앱을 부름
+const PROTO = 'frontier-notice';
+try { app.setAsDefaultProtocolClient(PROTO); } catch (_) {}
+const fromProto = (argv) => (argv || []).some(a => String(a).toLowerCase().startsWith(PROTO + ':'));
+let openOnReady = fromProto(process.argv);
 app.on('second-instance', () => showWindow());
 app.setAppUserModelId('kr.co.gokoreastudy.notice');
 
@@ -205,7 +211,7 @@ app.whenReady().then(() => {
   createMini();
   buildTray();
   // 처음 설치했거나 로그인이 필요할 수 있으니 첫 실행에는 알림 창도 보여 줌
-  if (!st.firstRunDone && win) win.once('ready-to-show', () => win.show());
+  if ((!st.firstRunDone || openOnReady) && win) win.once('ready-to-show', () => win.show());
   powerMonitor.on('resume', () => setTimeout(() => win && win.loadURL(START_URL), 5000));
   if (app.isPackaged) { setTimeout(() => checkUpdates(false), 30000); setInterval(() => checkUpdates(false), 6 * 60 * 60 * 1000); }
 });
