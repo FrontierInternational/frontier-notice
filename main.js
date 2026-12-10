@@ -81,18 +81,32 @@ function createMini() {
   const wa = screen.getPrimaryDisplay().workArea;
   const pos = onScreen({ x: st.miniX, y: st.miniY }) ? { x: st.miniX, y: st.miniY } : { x: wa.x + wa.width - 150, y: wa.y + 80 };
   mini = new BrowserWindow({
-    width: 140, height: 34, x: pos.x, y: pos.y, frame: false, resizable: false, transparent: true, skipTaskbar: true,
+    width: 140, height: 34, x: pos.x, y: pos.y, frame: false, resizable: false, transparent: false, backgroundColor: '#f0f9ff', skipTaskbar: true,
     alwaysOnTop: true, focusable: true, show: false, hasShadow: false,
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true }
   });
   applyMiniPin();
   mini.setVisibleOnAllWorkspaces(true);
   mini.loadFile(path.join(__dirname, 'mini.html'));
-  mini.once('ready-to-show', () => { if (loadState().mini !== false) mini.showInactive(); });
+  roundMini();
+  mini.once('ready-to-show', () => { roundMini(); if (loadState().mini !== false) mini.showInactive(); });
   mini.on('moved', () => { const r = mini.getBounds(); saveState({ miniX: r.x, miniY: r.y }); });
   mini.on('close', (e) => { if (!quitting) { e.preventDefault(); mini.hide(); } });
 }
 
+/* v1.0.12 진수: 일부 PC에서 '투명 창'이 검정으로 보이는 문제 → 투명 기능 대신 창 자체를 버튼 모양(둥근 모서리)대로 잘라 냄.
+   버튼 바깥(모서리 포함)은 창이 아예 없어서 아무 색도 보이지 않음 */
+const MINI_R = 11;
+function roundMini() {
+  if (!mini || typeof mini.setShape !== 'function') return;
+  const [w, h] = mini.getSize(); const r = Math.min(MINI_R, Math.floor(h / 2)); const rects = [];
+  for (let y = 0; y < r; y++) {
+    const dy = r - y - 0.5; const dx = Math.ceil(r - Math.sqrt(Math.max(0, r * r - dy * dy)));
+    rects.push({ x: dx, y, width: w - 2 * dx, height: 1 }, { x: dx, y: h - 1 - y, width: w - 2 * dx, height: 1 });
+  }
+  rects.push({ x: 0, y: r, width: w, height: h - 2 * r });
+  try { mini.setShape(rects); } catch (_) {}
+}
 function miniPinned() { return loadState().miniTop !== false; }
 function applyMiniPin() {
   if (!mini) return; const on = miniPinned();
@@ -191,7 +205,7 @@ ipcMain.on('fa:open-main', () => { if (win && win.isVisible() && win.isFocused()
 ipcMain.on('fa:mini-ready', () => { if (mini) { mini.webContents.send('fa:count', count); mini.webContents.send('fa:pin', miniPinned()); mini.webContents.send('fa:lang', loadState().lang || 'ko'); } });
 const LANGS = ['ko', 'en', 'vi', 'zh', 'mn', 'my'];
 ipcMain.on('fa:lang', (_e, l) => { if (!LANGS.includes(l)) return; saveState({ lang: l }); if (mini) mini.webContents.send('fa:lang', l); });
-ipcMain.on('fa:mini-width', (_e, w) => { if (!mini) return; const ww = Math.max(100, Math.min(260, Math.round(w))); const [cw] = mini.getSize(); if (cw !== ww) { mini.setResizable(true); mini.setSize(ww, 34); mini.setResizable(false); } });
+ipcMain.on('fa:mini-width', (_e, w) => { if (!mini) return; const ww = Math.max(100, Math.min(260, Math.round(w))); const [cw] = mini.getSize(); if (cw !== ww) { mini.setResizable(true); mini.setSize(ww, 34); mini.setResizable(false); } roundMini(); });
 let dragFrom = null;
 ipcMain.on('fa:drag', (_e, kind, dx, dy) => {
   if (!mini) return;

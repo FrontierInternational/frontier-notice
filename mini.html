@@ -33,7 +33,7 @@ let ac=null;function ding(vol){try{ac=ac||new AudioContext();if(ac.state==='susp
 [[880,0],[1318.5,0.2],[880,0.55],[1318.5,0.75],[1760,1.0]].forEach(([f,d])=>{['sine','triangle'].forEach((type,i)=>{const o=ac.createOscillator(),g=ac.createGain();o.type=type;o.frequency.value=f*(i?2:1);const peak=(i?0.35:1)*v;g.gain.setValueAtTime(0.0001,t0+d);g.gain.exponentialRampToValueAtTime(peak,t0+d+0.015);g.gain.exponentialRampToValueAtTime(0.0001,t0+d+0.5);o.connect(g).connect(comp);o.start(t0+d);o.stop(t0+d+0.55);});});}catch(_){}}
 if(window.frontierApp.onDing)window.frontierApp.onDing(v=>ding(v));
 const LBL={ko:'업무 알림',en:'Work alerts',vi:'Thông báo việc',zh:'工作通知',mn:'Ажлын мэдэгдэл',my:'အလုပ်အသိပေး'};
-function fit(){requestAnimationFrame(()=>{const c=document.querySelector('.chip');if(window.frontierApp.setMiniWidth)window.frontierApp.setMiniWidth(Math.ceil(c.getBoundingClientRect().width)+2);});}
+function fit(){requestAnimationFrame(()=>{const c=document.querySelector('.chip');if(window.frontierApp.setMiniWidth)window.frontierApp.setMiniWidth(Math.ceil(c.getBoundingClientRect().width));});}
 function setLang(l){document.getElementById('lbl').textContent=LBL[l]||LBL.ko;fit();}
 if(window.frontierApp.onLang)window.frontierApp.onLang(setLang);
 const p=document.getElementById('p');
